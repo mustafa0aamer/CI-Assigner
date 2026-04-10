@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CI Group Assignment Calculator</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { min-height: 100vh; background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); font-family: 'Segoe UI', system-ui, sans-serif; padding: 40px 20px; overflow-x: hidden; }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-20px) rotate(180deg); }
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(139,92,246,0.4); }
+      50% { box-shadow: 0 0 40px rgba(139,92,246,0.8), 0 0 60px rgba(99,102,241,0.3); }
+    }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes shimmer {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(30px) scale(0.95); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .particle { position: fixed; border-radius: 50%; background: rgba(255,255,255,0.12); animation: float 6s ease-in-out infinite; pointer-events: none; }
+
+    .card { background: rgba(255,255,255,0.05); backdrop-filter: blur(20px); border-radius: 24px; border: 1px solid rgba(255,255,255,0.1); padding: 32px 28px; margin-bottom: 24px; }
+
+    .title {
+      font-size: clamp(24px, 5vw, 36px); font-weight: 900;
+      background: linear-gradient(90deg, #a78bfa, #60a5fa, #34d399, #fbbf24);
+      background-size: 200% auto;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      animation: shimmer 3s linear infinite;
+      margin-bottom: 12px;
+    }
+
+    label { color: #94a3b8; font-size: 13px; font-weight: 600; letter-spacing: 0.05em; display: block; margin-bottom: 6px; }
+
+    input[type=number] {
+      -moz-appearance: textfield;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; padding: 12px 16px; color: #e2e8f0; font-size: 16px;
+      outline: none; width: 100%; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type=number]:focus { border-color: rgba(139,92,246,0.6); box-shadow: 0 0 0 3px rgba(139,92,246,0.15); }
+
+    .calc-btn {
+      flex: 1; background: linear-gradient(135deg, #8b5cf6, #6366f1);
+      border: none; border-radius: 14px; padding: 16px;
+      color: white; font-size: 16px; font-weight: 700; cursor: pointer;
+      animation: pulse-glow 2s ease-in-out infinite;
+      transition: transform 0.1s; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .calc-btn:hover { transform: scale(1.02); }
+    .calc-btn:active { transform: scale(0.97); }
+    .calc-btn:disabled { background: rgba(139,92,246,0.4); animation: none; cursor: not-allowed; }
+
+    .reset-btn {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px; padding: 16px 20px; color: #94a3b8; font-size: 14px;
+      font-weight: 600; cursor: pointer; transition: background 0.2s;
+    }
+    .reset-btn:hover { background: rgba(255,255,255,0.12); }
+
+    .result-card { flex: 1; min-width: 240px; border-radius: 20px; padding: 28px 24px; animation: slideUp 0.5s cubic-bezier(0.34,1.56,0.64,1) both; }
+    .result-card:nth-child(2) { animation-delay: 0.2s; }
+
+    .error-box { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3); border-radius: 10px; padding: 10px 14px; color: #fca5a5; font-size: 14px; margin-bottom: 16px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .half-width { max-width: 50%; margin-bottom: 24px; }
+    .flex-row { display: flex; gap: 12px; }
+    .results-row { display: flex; gap: 16px; flex-wrap: wrap; }
+
+    .legend { background: rgba(255,255,255,0.03); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); padding: 20px 24px; margin-top: 32px; }
+
+    .spinner { display: inline-block; animation: spin 0.8s linear infinite; font-size: 18px; }
+
+    @media (max-width: 500px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .half-width { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const topics = [
+      { id: 0, name: "Meal (Diet) Selection", emoji: "🥗", color: "#4ade80", bg: "#052e16", desc: "Optimize nutritional plans under dietary constraints" },
+      { id: 1, name: "Resource Management / Assignment", emoji: "🗂️", color: "#60a5fa", bg: "#0c1a2e", desc: "Assign students to schools, crews to timeslots, tasks to machines" },
+      { id: 2, name: "Portfolio / Wealth Optimization", emoji: "📈", color: "#fbbf24", bg: "#2d1a00", desc: "Maximize returns while managing financial risk" },
+      { id: 3, name: "Service / Facility Allocation", emoji: "📡", color: "#f472b6", bg: "#2d0a1e", desc: "Place cell towers, hospitals, or wind turbines optimally" },
+      { id: 4, name: "Supply Chains & Inventory Control", emoji: "📦", color: "#a78bfa", bg: "#1a0a2e", desc: "Minimize cost and maximize efficiency across supply networks" },
+      { id: 5, name: "Routing (Buses, Trucks)", emoji: "🚌", color: "#fb923c", bg: "#2d1000", desc: "Find the most efficient paths for vehicles and logistics" },
+    ];
+
+    const algorithms = [
+      { id: 0, name: "Genetic Algorithm", emoji: "🧬", color: "#34d399", desc: "Evolves solutions using selection, crossover, and mutation — inspired by natural evolution" },
+      { id: 1, name: "Differential Evolution", emoji: "⚡", color: "#38bdf8", desc: "Mutates and recombines candidate vectors to explore continuous search spaces" },
+      { id: 2, name: "Particle Swarm Optimization", emoji: "🐝", color: "#f9a8d4", desc: "Simulates a swarm of particles guided by personal and global bests" },
+    ];
+
+    const particles = Array.from({ length: 12 }, (_, i) => ({
+      top: `${5 + (i * 37 % 90)}%`,
+      left: `${3 + (i * 53 % 94)}%`,
+      size: i % 3 === 0 ? 10 : 5,
+      delay: `${i * 0.5}s`,
+      duration: `${4 + i * 0.7}s`,
+    }));
+
+    function ResultCard({ label, item, delay }) {
+      return (
+        <div className="result-card" style={{
+          background: item.bg,
+          border: `1px solid ${item.color}40`,
+          boxShadow: `0 0 40px ${item.color}20`,
+          animationDelay: delay,
+        }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: item.color, letterSpacing: "0.1em", marginBottom: 12, textTransform: "uppercase" }}>{label}</div>
+          <div style={{ fontSize: 52, marginBottom: 8 }}>{item.emoji}</div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: "#f1f5f9", marginBottom: 10, lineHeight: 1.3 }}>{item.name}</div>
+          <div style={{ fontSize: 14, color: "#94a3b8", lineHeight: 1.6 }}>{item.desc}</div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [ids, setIds] = useState(["", "", "", "", ""]);
+      const [result, setResult] = useState(null);
+      const [showResult, setShowResult] = useState(false);
+      const [error, setError] = useState("");
+      const [calculating, setCalculating] = useState(false);
+
+      const handleChange = (i, val) => {
+        const next = [...ids]; next[i] = val; setIds(next);
+        setShowResult(false); setError("");
+      };
+
+      const calculate = () => {
+        const filled = ids.filter(v => v.trim() !== "");
+        if (filled.length === 0) { setError("Please enter at least one member ID."); return; }
+        for (const v of filled) {
+          if (isNaN(Number(v)) || !Number.isInteger(Number(v)) || Number(v) <= 0) {
+            setError("All IDs must be positive integers."); return;
+          }
+        }
+        setError(""); setCalculating(true); setShowResult(false);
+        setTimeout(() => {
+          const sum = filled.reduce((acc, v) => acc + BigInt(v), BigInt(0));
+          const topicIdx = Number(sum % BigInt(6));
+          const algoIdx = Number(sum % BigInt(3));
+          setResult({ topic: topics[topicIdx], algorithm: algorithms[algoIdx], sum: sum.toString(), count: filled.length, topicIdx, algoIdx });
+          setCalculating(false); setShowResult(true);
+        }, 800);
+      };
+
+      const reset = () => { setIds(["", "", "", "", ""]); setResult(null); setShowResult(false); setError(""); };
+
+      const labels = ["First", "Second", "Third", "Fourth", "Fifth"];
+
+      return (
+        <div style={{ maxWidth: 680, margin: "0 auto", position: "relative", zIndex: 1 }}>
+          {particles.map((p, i) => (
+            <div key={i} className="particle" style={{ top: p.top, left: p.left, width: p.size, height: p.size, animationDelay: p.delay, animationDuration: p.duration }} />
+          ))}
+
+          {/* Header */}
+          <div style={{ textAlign: "center", marginBottom: 40 }}>
+            <div style={{ fontSize: 48, marginBottom: 8 }}>🎓</div>
+            <h1 className="title">CI Group Assignment</h1>
+            <p style={{ color: "#94a3b8", fontSize: 15 }}>
+              Enter your group members' IDs to find your&nbsp;
+              <strong style={{ color: "#c4b5fd" }}>topic</strong> &amp;&nbsp;
+              <strong style={{ color: "#93c5fd" }}>algorithm</strong>
+            </p>
+          </div>
+
+          {/* Input Card */}
+          <div className="card">
+            <div className="grid-2">
+              {ids.slice(0, 4).map((v, i) => (
+                <div key={i}>
+                  <label>{labels[i]} Member ID <span style={{ color: "#64748b" }}>(optional)</span></label>
+                  <input type="number" placeholder={`e.g. 2021${String(i+1).padStart(4,"0")}`} value={v} onChange={e => handleChange(i, e.target.value)} />
+                </div>
+              ))}
+            </div>
+            <div className="half-width">
+              <label>{labels[4]} Member ID <span style={{ color: "#64748b" }}>(optional)</span></label>
+              <input type="number" placeholder="e.g. 20210005" value={ids[4]} onChange={e => handleChange(4, e.target.value)} />
+            </div>
+
+            {error && <div className="error-box">⚠️ {error}</div>}
+
+            <div className="flex-row">
+              <button className="calc-btn" onClick={calculate} disabled={calculating}>
+                {calculating ? <><span className="spinner">⚙️</span> Calculating...</> : "✨ Find My Assignment"}
+              </button>
+              {showResult && <button className="reset-btn" onClick={reset}>Reset</button>}
+            </div>
+          </div>
+
+          {/* Results */}
+          {showResult && result && (
+            <div>
+              <div style={{ textAlign: "center", marginBottom: 20, color: "#64748b", fontSize: 13 }}>
+                Sum of {result.count} ID{result.count > 1 ? "s" : ""} =&nbsp;
+                <strong style={{ color: "#94a3b8" }}>{result.sum}</strong>
+                &nbsp;→&nbsp; mod 6 = <strong style={{ color: result.topic.color }}>{result.topicIdx}</strong>
+                &nbsp;|&nbsp; mod 3 = <strong style={{ color: result.algorithm.color }}>{result.algoIdx}</strong>
+              </div>
+              <div className="results-row">
+                <ResultCard label="📚 Your Topic" item={result.topic} delay="0s" />
+                <ResultCard label="🤖 Your Algorithm" item={result.algorithm} delay="0.2s" />
+              </div>
+            </div>
+          )}
+
+          {/* Legend */}
+          <div className="legend">
+            <div style={{ color: "#64748b", fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 12, textTransform: "uppercase" }}>How It Works</div>
+            <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+              <div style={{ fontSize: 13, color: "#94a3b8" }}><span style={{ color: "#a78bfa", fontWeight: 700 }}>Topic</span> = Sum of IDs mod 6</div>
+              <div style={{ fontSize: 13, color: "#94a3b8" }}><span style={{ color: "#60a5fa", fontWeight: 700 }}>Algorithm</span> = Sum of IDs mod 3</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
